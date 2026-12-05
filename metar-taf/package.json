@@ -1,0 +1,30 @@
+{
+  "name": "metartaf",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "npx @deskthing/cli package",
+    "dev": "npx @deskthing/cli dev",
+    "dev:vite": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json",
+    "test": "node --experimental-strip-types --test server/aviation.test.ts src/format.test.ts"
+  },
+  "dependencies": {
+    "@deskthing/client": "^0.11.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@deskthing/cli": "^0.11.13",
+    "@deskthing/server": "^0.11.6",
+    "@deskthing/types": "^0.11.18",
+    "@types/node": "^22.6.1",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "typescript": "^5.5.3",
+    "vite": "^5.4.19"
+  }
+}

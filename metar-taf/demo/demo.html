@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>METAR/TAF demo</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      const payload = await (await fetch("/demo/payload.json")).json();
+      window.__DEMO__ = {
+        payload,
+        song: { track_name: "All Good Things (Come To An End)", artist: "Ian Asher", is_playing: true, thumbnail: "" },
+      };
+      await import("/src/main.tsx");
+    </script>
+  </body>
+</html>
