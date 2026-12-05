@@ -14,7 +14,7 @@ export const Playlists = () => {
     <div className="h-full max-h-full overflow-y-scroll flex flex-col w-full p-4 pt-0">
       <div className="w-full mb-4 rounded-xl">
         {playlists.map((playlist, index) => (
-          <div key={index} className="max-w-full w-full overflow-y-hidden mb-2">
+          <div key={playlist.id || index} className="max-w-full w-full overflow-y-hidden mb-2">
             <PlaylistComponent playlist={playlist} />
           </div>
         ))}

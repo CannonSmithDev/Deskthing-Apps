@@ -5,6 +5,7 @@ import { Actions, PlayerResponse } from "../types/spotifyAPI";
 import EventEmitter from "node:events";
 import { DeviceStore } from "./deviceStore"
 import { SongAbilities, SongData } from "@deskthing/types";
+import { pickImage } from "../utils/imageUtils";
 
 type songStoreEvents = {
   songUpdate: [SongData];
@@ -28,16 +29,41 @@ export class SongStore extends EventEmitter<songStoreEvents> {
     shuffleState: false,
   };
   private is_refreshing: { state: boolean; timestamp: number } = { state: false, timestamp: 0 };
+  /** Liked state per track id, so song updates never wait on the like check. */
+  private likedCache = new Map<string, boolean>();
+  private lastSongData: SongData | null = null;
+  private refreshTimers: NodeJS.Timeout[] = [];
 
   constructor(spotifyApi: SpotifyStore, deviceStore: DeviceStore) {
     super();
     this.spotifyApi = spotifyApi;
     this.deviceStore = deviceStore;
+    // Track what we last sent so a late liked-check can patch it.
+    this.on("songUpdate", (song) => {
+      this.lastSongData = song;
+    });
   }
 
-  async getCurrentPlayback({ signal }: { signal?: AbortSignal } = {}): Promise<PlayerResponse | undefined> {
+  /**
+   * After the Car Thing sends a command (skip, pause, seek...), fetch the new
+   * playback state straight away instead of waiting for DeskThing's next music
+   * poll (which can be 15 s away). Spotify can take a moment to apply a
+   * command, so check twice.
+   */
+  scheduleRefresh(delays: number[] = [350, 1300]) {
+    this.refreshTimers.forEach(clearTimeout);
+    this.refreshTimers = delays.map((ms) =>
+      setTimeout(() => {
+        this.checkForRefresh({ force: true }).catch((e) =>
+          console.error("Scheduled refresh failed: " + e)
+        );
+      }, ms)
+    );
+  }
+
+  async getCurrentPlayback({ signal, forceRefresh }: { signal?: AbortSignal; forceRefresh?: boolean } = {}): Promise<PlayerResponse | undefined> {
     try {
-      const currentPlayback = await this.spotifyApi.getCurrentPlayback({ signal });
+      const currentPlayback = await this.spotifyApi.getCurrentPlayback({ signal, forceRefresh });
       if (!currentPlayback) return undefined;
 
       this.deviceStore.addDevicesFromPlayback(currentPlayback);
@@ -57,6 +83,7 @@ export class SongStore extends EventEmitter<songStoreEvents> {
     try {
       if (!id) return false;
       const isLiked = await this.spotifyApi.checkLiked(id);
+      if (Array.isArray(isLiked)) this.likedCache.set(id, isLiked[0] == true);
       this.emit("iconUpdate", {
         id: "like_song",
         state: isLiked[0] == true ? "liked" : "",
@@ -69,7 +96,7 @@ export class SongStore extends EventEmitter<songStoreEvents> {
     }
   }
 
-  async checkForRefresh() {
+  async checkForRefresh({ force = false }: { force?: boolean } = {}) {
     if (this.is_refreshing.state && Date.now() - this.is_refreshing.timestamp < 5000) {
       console.debug(
         `SongStore: checkForRefresh - already refreshing, skipping...`
@@ -84,7 +111,8 @@ export class SongStore extends EventEmitter<songStoreEvents> {
       const timeoutId = setTimeout(() => controller.abort(), 5000);
 
       try {
-        const playback = await this.getCurrentPlayback({ signal: controller.signal });
+        // force skips the 3 s request cache so post-command refreshes see the new state
+        const playback = await this.getCurrentPlayback({ signal: controller.signal, forceRefresh: force });
 
         // Clear timeout as request completed
         clearTimeout(timeoutId);
@@ -254,7 +282,21 @@ export class SongStore extends EventEmitter<songStoreEvents> {
       { currently_playing_type: "track" }
     >
   ): Promise<SongData> {
-    const isLiked = await this.checkLiked(currentPlayback.item.id);
+    // Don't hold the song update for the like check (an extra Spotify round
+    // trip). Use the cached value now; if it wasn't known yet, check in the
+    // background and patch the song when the answer arrives.
+    const trackId = currentPlayback.item.id;
+    const cached = this.likedCache.get(trackId);
+    if (cached === undefined) {
+      this.checkLiked(trackId).then((liked) => {
+        if (liked && this.lastSongData?.id === trackId && !this.lastSongData.liked) {
+          this.emit("songUpdate", { ...this.lastSongData, liked: true });
+        }
+      });
+    } else {
+      this.emit("iconUpdate", { id: "like_song", state: cached ? "liked" : "" });
+    }
+    const isLiked = [cached ?? false];
 
     return {
       version: 2,
@@ -276,7 +318,7 @@ export class SongStore extends EventEmitter<songStoreEvents> {
       device_id: currentPlayback?.device?.id,
       id: currentPlayback?.item?.id,
       liked: isLiked[0],
-      thumbnail: currentPlayback.item?.album?.images[0]?.url,
+      thumbnail: pickImage(currentPlayback.item?.album?.images) ?? null,
       source: 'spotify',
       abilities: this.returnAbilities(currentPlayback?.actions),
 
@@ -314,7 +356,7 @@ export class SongStore extends EventEmitter<songStoreEvents> {
       device: currentPlayback?.device.name,
       device_id: currentPlayback?.device.id,
       id: currentPlayback?.item.id,
-      thumbnail: currentPlayback.item?.show?.images[0]?.url,
+      thumbnail: pickImage(currentPlayback.item?.show?.images) ?? null,
       source: 'spotify',
       abilities: this.returnAbilities(currentPlayback?.actions),
       liked: false,
@@ -354,12 +396,14 @@ export class SongStore extends EventEmitter<songStoreEvents> {
       if (isLiked) {
         console.log("Disliking the current song");
         await this.spotifyApi.likeSong(songId, false);
+        this.likedCache.set(songId, false);
         console.log("Successfully unliked song: " + songId);
         this.emit("iconUpdate", { id: "like_song", state: "" });
         return;
       } else {
         console.log("Liking the current song", isLiked);
         await this.spotifyApi.likeSong(songId, true);
+        this.likedCache.set(songId, true);
         console.log("Successfully liked song: " + songId);
         this.emit("iconUpdate", { id: "like_song", state: "liked" });
       }

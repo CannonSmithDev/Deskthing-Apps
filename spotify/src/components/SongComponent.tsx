@@ -58,7 +58,7 @@ export const SongComponent: FC<SongComponentProps> = ({ song }) => {
             <img
               src={decodedImage}
               alt={song.name}
-              className="h-24 w-24 object-cover rounded-lg"
+              className="h-24 w-24 object-cover rounded-lg" loading="lazy" decoding="async"
             />
           )}
           <div className="flex w-full flex-col overflow-x-hidden h-full justify-center p-3">

@@ -3,7 +3,7 @@ import { Playlist } from "../../shared/spotifyTypes";
 import EventEmitter from "node:events";
 import { SpotifyStore } from "./spotifyStore";
 import { AuthStore } from "./authStore";
-import { getEncodedImage } from "../utils/imageUtils";
+import { getEncodedImage, pickImage } from "../utils/imageUtils";
 import { Context, PlaylistResponse } from "../types/spotifyAPI";
 
 type playlistStoreEvents = {
@@ -182,7 +182,8 @@ export class PlaylistStore extends EventEmitter<playlistStoreEvents> {
       console.log(
         `Successfully started playing playlist: ${playlistUri}`
       );
-      await this.refreshPlaylists();
+      // Don't make playback wait on re-fetching every playlist.
+      this.refreshPlaylists().catch((e) => console.error(`Playlist refresh failed: ${e}`));
     } catch (error) {
       console.error(`Failed to play playlist: ${error}`);
     }
@@ -220,17 +221,26 @@ export class PlaylistStore extends EventEmitter<playlistStoreEvents> {
     )
 
     try {
-      // Refresh available playlists
-      const playlistsResponse = await this.spotifyApi.getPlaylists();
+      // Refresh available playlists: page through all of them (50 per request,
+      // capped at 500) instead of only the first 20.
+      const spotifyPlaylists: NonNullable<Awaited<ReturnType<SpotifyStore["getPlaylists"]>>>["items"] = [];
+      let offset = 0;
+      let total = Infinity;
+      while (offset < total && offset < 500) {
+        const page = await this.spotifyApi.getPlaylists(offset, 50);
+        if (!page?.items?.length) break;
+        spotifyPlaylists.push(...page.items);
+        total = typeof page.total === "number" ? page.total : spotifyPlaylists.length;
+        offset += page.items.length;
+      }
 
-      if (!playlistsResponse || playlistsResponse.items.length == 0) {
+      if (spotifyPlaylists.length == 0) {
         console.error("No playlists found!");
 
       } else {
         console.debug(
-          `Got ${playlistsResponse?.items.length} playlists from Spotify`
+          `Got ${spotifyPlaylists.length} playlists from Spotify`
         );
-        const spotifyPlaylists = playlistsResponse.items;
 
         if (spotifyPlaylists) {
           this.availablePlaylists = await Promise.all(
@@ -242,7 +252,7 @@ export class PlaylistStore extends EventEmitter<playlistStoreEvents> {
               uri: playlist.uri,
               index,
               snapshot_id: playlist.snapshot_id,
-              thumbnail_url: await getEncodedImage(playlist.images[0]?.url || ""),
+              thumbnail_url: await getEncodedImage(pickImage(playlist.images) || ""),
             }))
           );
         }
@@ -295,7 +305,7 @@ export class PlaylistStore extends EventEmitter<playlistStoreEvents> {
         snapshot_id: response?.snapshot_id || "",
         uri: response?.uri || "spotify:playlist:unknown",
         thumbnail_url:
-          playlist.thumbnail_url || response?.images[0]?.url,
+          playlist.thumbnail_url || pickImage(response?.images),
       };
     } catch (error) {
       console.error(`Error refreshing playlist ${playlist.id}:`, error);
@@ -412,7 +422,7 @@ export class PlaylistStore extends EventEmitter<playlistStoreEvents> {
         index,
         snapshot_id: response?.snapshot_id || "",
         uri: response?.uri || "spotify:playlist:unknown",
-        thumbnail_url: response?.images[0]?.url || "",
+        thumbnail_url: pickImage(response?.images) || "",
       };
     } catch (error) {
       console.error(`Error refreshing playlist ${playlistId}:`, error);

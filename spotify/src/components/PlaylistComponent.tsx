@@ -5,6 +5,7 @@ import { SwipeContainer } from "@src/components/SwipeContainer";
 import { useControls } from "@src/hooks/useControls";
 import { Pin, Plus } from "lucide-react";
 import { AddToPresetOverlay } from "./AddToPresetOverlay";
+import { useUI } from "@src/hooks/useUI";
 
 type PlaylistComponentProps = {
   playlist: Playlist;
@@ -13,6 +14,7 @@ type PlaylistComponentProps = {
 export const PlaylistComponent: FC<PlaylistComponentProps> = ({ playlist }) => {
   const { playPlaylist, setPlaylistToPreset, addCurrentToPlaylist } =
     useControls();
+  const { setPanel } = useUI();
   const [addToPresets, setAddToPreset] = useState(false);
   const decodedImage = useMemo(
     () =>
@@ -35,6 +37,8 @@ export const PlaylistComponent: FC<PlaylistComponentProps> = ({ playlist }) => {
 
   const handleClick = () => {
     playPlaylist(playlist.id);
+    // Give clear feedback: close the panel so the newly playing song shows.
+    setPanel(null);
   };
 
   return (
@@ -60,7 +64,7 @@ export const PlaylistComponent: FC<PlaylistComponentProps> = ({ playlist }) => {
             <img
               src={decodedImage}
               alt={playlist.title}
-              className="h-24 w-24 object-cover rounded-lg"
+              className="h-24 w-24 object-cover rounded-lg" loading="lazy" decoding="async"
             />
           )}
           <div className="flex w-full flex-col overflow-x-hidden h-full justify-center p-3">

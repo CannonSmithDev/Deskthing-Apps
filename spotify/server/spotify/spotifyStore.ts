@@ -299,16 +299,16 @@ export class SpotifyStore {
     return this.responseCodeMap[code] || "Unknown Error";
   }
 
-  async getCurrentPlayback({ signal }: { signal?: AbortSignal } = {}): Promise<
+  async getCurrentPlayback({ signal, forceRefresh }: { signal?: AbortSignal; forceRefresh?: boolean } = {}): Promise<
     PlayerResponse | undefined
   > {
     console.debug("SpotifyStore: getCurrentPlayback");
     const url = `${this.BASE_URL}?additional_types=episode`;
-    return this.makeRequest("get", url, undefined, { signal });
+    return this.makeRequest("get", url, undefined, { signal, forceRefresh });
   }
 
-  async getPlaylists(limit = 20): Promise<PlaylistsResponse | undefined> {
-    const url = `https://api.spotify.com/v1/me/playlists?limit=${limit}`;
+  async getPlaylists(offset = 0, limit = 50): Promise<PlaylistsResponse | undefined> {
+    const url = `https://api.spotify.com/v1/me/playlists?limit=${limit}&offset=${offset}`;
     return this.makeRequest("get", url);
   }
 

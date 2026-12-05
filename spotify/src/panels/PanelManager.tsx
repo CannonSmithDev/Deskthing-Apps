@@ -31,8 +31,10 @@ export const PanelManager = () => {
       setClickablePanel(false)
     } else {
       const timer = setTimeout(() => {
+        // The slide-in animation takes 200 ms; wait just past it so the tap
+        // that opened the panel can't also hit a row, without the old 500 ms lag.
         setClickablePanel(true)
-      }, 500)
+      }, 250)
       return () => clearTimeout(timer)
     }
   }, [panel])

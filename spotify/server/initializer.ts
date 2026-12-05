@@ -135,6 +135,9 @@ DeskThing.on(SongEvent.SET, async (data) => {
     console.log(response);
   } catch (error) {
     console.error(`Error handling set request ${data?.request || "unknown"}:`, error);
+  } finally {
+    // Show the result on the Car Thing right away rather than at the next poll.
+    storeProvider.getSongStore().scheduleRefresh();
   }
 });
 
@@ -171,6 +174,7 @@ DeskThing.on(SpotifyEvent.SET, async (data) => {
         break;
     }
     console.log(response);
+    if (data.request === "transfer" || data.request === "like_song") songStore.scheduleRefresh();
   } catch (error) {
     console.error(`Error handling SET request: ${data?.request || "unknown"}:`, error);
   }
@@ -227,6 +231,7 @@ DeskThing.on(SpotifyEvent.PLAY, async (data) => {
       break;
   }
   console.log(response);
+  storeProvider.getSongStore().scheduleRefresh([500, 1500]);
 })
 
 const handleCallbackData = async (data: SocketData) => {
