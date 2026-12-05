@@ -78,7 +78,10 @@ export class AuthStore extends EventEmitter<authStoreEvents> {
       );
 
 
-      DeskThing.sendNotification({
+      // sendNotification only exists in newer (unpublished) SDK builds; the
+      // published @deskthing/server does not have it, so call it only if present.
+      const dt = DeskThing as unknown as { sendNotification?: (n: Record<string, string>) => void };
+      dt.sendNotification?.({
         id: 'missingAuth',
         type: 'error',
         title: 'Missing needed authentication information!',
@@ -122,7 +125,7 @@ export class AuthStore extends EventEmitter<authStoreEvents> {
 
     try {
       const scope =
-        "user-read-currently-playing user-library-read user-read-playback-state user-library-modify user-modify-playback-state playlist-modify-public playlist-modify-private";
+        "user-read-currently-playing user-library-read user-read-playback-state playlist-read-private playlist-read-collaborative user-library-modify user-modify-playback-state playlist-modify-public playlist-modify-private";
       const state = "thisisarandomstringthatshouldbechangedlater";
       const auth_url =
         `https://accounts.spotify.com/authorize?` +

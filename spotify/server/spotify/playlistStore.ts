@@ -237,7 +237,7 @@ export class PlaylistStore extends EventEmitter<playlistStoreEvents> {
             spotifyPlaylists.map(async (playlist, index) => ({
               title: playlist.name,
               owner: playlist.owner.display_name || "Unknown",
-              tracks: playlist.tracks.total,
+              tracks: playlist.items?.total ?? playlist.tracks?.total ?? 0,
               id: playlist.id,
               uri: playlist.uri,
               index,
@@ -289,7 +289,7 @@ export class PlaylistStore extends EventEmitter<playlistStoreEvents> {
       this.presetSlots[index] = {
         title: response?.name || "Unknown",
         owner: response?.owner.display_name || "Unknown",
-        tracks: response?.tracks.total || 0,
+        tracks: response?.items?.total ?? response?.tracks?.total ?? 0,
         id: response?.id || "-1",
         index,
         snapshot_id: response?.snapshot_id || "",
@@ -407,7 +407,7 @@ export class PlaylistStore extends EventEmitter<playlistStoreEvents> {
       this.presetSlots[index] = {
         title: response?.name || "Unknown",
         owner: response?.owner.display_name || "Unknown",
-        tracks: response?.tracks.total || 0,
+        tracks: response?.items?.total ?? response?.tracks?.total ?? 0,
         id: response?.id || "-1",
         index,
         snapshot_id: response?.snapshot_id || "",

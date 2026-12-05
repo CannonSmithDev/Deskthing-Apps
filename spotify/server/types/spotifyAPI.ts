@@ -238,7 +238,12 @@ export interface PlaylistResponse {
   primary_color: string | null;
   public: boolean;
   snapshot_id: string;
-  tracks: {
+  /** Spotify Feb 2026: renamed to `items`; kept for older responses. */
+  tracks?: {
+    href: string;
+    total: number;
+  };
+  items?: {
     href: string;
     total: number;
   };

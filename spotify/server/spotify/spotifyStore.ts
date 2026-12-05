@@ -394,7 +394,8 @@ export class SpotifyStore {
   }
 
   async addToPlaylist(playlistId: string, songId?: string) {
-    const url = `https://api.spotify.com/v1/playlists/${playlistId}/tracks`;
+    // Spotify Feb 2026 Dev Mode change: /playlists/{id}/tracks -> /playlists/{id}/items
+    const url = `https://api.spotify.com/v1/playlists/${playlistId}/items`;
     
     if (!songId) {
       const currentPlayback = await this.getCurrentPlayback();
@@ -438,22 +439,29 @@ export class SpotifyStore {
     );
   }
 
+  // Spotify Feb 2026 Dev Mode change: /me/tracks/contains was removed.
+  // Replacement is /me/library/contains, which takes Spotify URIs.
   async checkLiked(id: string): Promise<boolean[]> {
     if (!id) return [false];
+    const uri = id.startsWith("spotify:") ? id : `spotify:track:${id}`;
     return this.makeRequest(
       "get",
-      `https://api.spotify.com/v1/me/tracks/contains?ids=${id}`
+      `https://api.spotify.com/v1/me/library/contains?uris=${encodeURIComponent(uri)}`
     );
   }
 
-  async likeSong(songId: string, isLiked: boolean) {
-    const songURL = `https://api.spotify.com/v1/me/tracks?ids=${songId}`;
-    const data = { ids: [songId] };
+  // Spotify Feb 2026 Dev Mode change: PUT/DELETE /me/tracks were removed.
+  // Replacement is PUT/DELETE /me/library?uris=...
+  // `shouldLike` matches how SongStore.likeSong calls this: true saves the
+  // song, false removes it. (Upstream had these inverted.)
+  async likeSong(songId: string, shouldLike: boolean) {
+    const uri = songId.startsWith("spotify:") ? songId : `spotify:track:${songId}`;
+    const url = `https://api.spotify.com/v1/me/library?uris=${encodeURIComponent(uri)}`;
 
-    if (isLiked) {
-      return this.makeRequest("delete", songURL, data);
+    if (shouldLike) {
+      return this.makeRequest("put", url);
     } else {
-      return this.makeRequest("put", songURL, data);
+      return this.makeRequest("delete", url);
     }
   }
 
