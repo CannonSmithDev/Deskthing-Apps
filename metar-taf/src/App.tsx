@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { createDeskThing } from "@deskthing/client";
-import { DEVICE_CLIENT, type SongData } from "@deskthing/types";
 import {
   AviationEvents,
   type AviationPayload,
@@ -33,7 +32,6 @@ const PAGES: Page[] = ["METAR", "TAF", "RAW"];
 
 export default function App() {
   const [data, setData] = useState<AviationPayload | null>(null);
-  const [song, setSong] = useState<SongData | null>(null);
   const [stationIdx, setStationIdx] = useState(0);
   const [page, setPage] = useState<Page>("METAR");
   const [, setTick] = useState(0);
@@ -49,10 +47,9 @@ export default function App() {
       setData(p);
     };
     // Dev preview only (demo.html sets this); never present on the Car Thing.
-    const demo = (window as unknown as { __DEMO__?: { payload: AviationPayload; song?: SongData } }).__DEMO__;
+    const demo = (window as unknown as { __DEMO__?: { payload: AviationPayload } }).__DEMO__;
     if (demo) {
       accept(demo.payload);
-      if (demo.song) setSong(demo.song);
       return () => {
         alive = false;
       };
@@ -61,15 +58,10 @@ export default function App() {
     DeskThing.fetch({ type: AviationEvents.GET, request: "aviation_data" }, { type: "aviation_data" }).then((msg) =>
       accept(msg?.payload),
     );
-    const offMusic = DeskThing.on(DEVICE_CLIENT.MUSIC, (msg) => {
-      if (alive && msg?.payload) setSong(msg.payload as SongData);
-    });
-    DeskThing.getMusic().then((s) => alive && s && setSong(s));
     const timer = setInterval(() => setTick((t) => t + 1), 30_000);
     return () => {
       alive = false;
       offData();
-      offMusic();
       clearInterval(timer);
     };
   }, []);
@@ -123,7 +115,7 @@ export default function App() {
         <div className="msg amber">{data.error ?? "NO STATION DATA"}</div>
       ) : (
         <>
-          <TopBar report={report} clock={clock} data={data} idx={idx} count={stations.length} onStation={() => stepStation(1)} onRefresh={refresh} />
+          <TopBar report={report} clock={clock} data={data} idx={idx} count={stations.length} onStation={() => stepStation(1)} onRefresh={refresh} page={page} setPage={setPage} />
           <div className="page">
             {page === "METAR" ? (
               <MetarPage report={report} unit={data.tempUnit} />
@@ -133,7 +125,6 @@ export default function App() {
               <RawPage report={report} />
             )}
           </div>
-          <BottomBar page={page} setPage={setPage} song={song} />
         </>
       )}
     </div>
@@ -158,6 +149,8 @@ function TopBar(props: {
   count: number;
   onStation: () => void;
   onRefresh: () => void;
+  page: Page;
+  setPage: (p: Page) => void;
 }) {
   const { report, clock, data } = props;
   const m = report.metar;
@@ -168,6 +161,15 @@ function TopBar(props: {
         <span className="icao">{report.icao}</span>
         {props.count > 1 ? <span className="pager">{props.idx + 1}/{props.count} ▸</span> : null}
         <div className="apt">{(report.name ?? "").toUpperCase()}</div>
+      </div>
+      {/* Page tabs live up here, away from DeskThing's audio bar (and its seek
+          slider) at the bottom of the screen. */}
+      <div className="keys">
+        {PAGES.map((p) => (
+          <div key={p} className={p === props.page ? "key on" : "key"} onClick={() => props.setPage(p)}>
+            {p}
+          </div>
+        ))}
       </div>
       <div className="obs" onClick={props.onRefresh}>
         <div>
@@ -184,9 +186,9 @@ function TopBar(props: {
 
 // ---------------- METAR page ----------------
 
-function Line({ label, value, cls }: { label: string; value: React.ReactNode; cls?: string }) {
+function Line({ label, value, cls, minor }: { label: string; value: React.ReactNode; cls?: string; minor?: boolean }) {
   return (
-    <div className="line">
+    <div className={minor ? "line minor" : "line"}>
       <span className="lbl">{label}</span>
       <span className={cls ?? "val"}>{value}</span>
     </div>
@@ -239,9 +241,9 @@ function MetarPage({ report, unit }: { report: StationReport; unit: TempUnit }) 
         <Line label="T/DP" value={`${formatTemp(m.tempC, unit)} / ${formatTemp(m.dewpC, unit)}`} />
         <Line label="SPRD" value={<>{d?.spreadC ?? "---"}°C <span className="lbl"> RH </span>{num(d?.rhPct, "%")}</>} />
         <Line label="ALTM" value={<>{m.altimInHg?.toFixed(2) ?? "---"}<span className="lbl"> QNH </span>{d?.qnhHpa ?? "---"}</>} />
-        <Line label="PA" value={num(d?.pressureAltFt, " FT")} />
+        <Line label="PA" minor value={num(d?.pressureAltFt, " FT")} />
         <Line label="DA" cls={daHigh ? "amber" : "val"} value={num(d?.densityAltFt, " FT")} />
-        <Line label="ELEV" cls="white" value={num(d?.elevFt, " FT")} />
+        <Line label="ELEV" minor cls="white" value={num(d?.elevFt, " FT")} />
       </div>
 
       <CloudTape clouds={m.clouds} ceiling={m.ceilingFt} vis={m.visib} />
@@ -390,36 +392,6 @@ function RawPage({ report }: { report: StationReport }) {
       <div className="raw-sec">
         <div className="sec-title">TAF</div>
         <div className="mono green pre">{tafRaw || "NO TAF"}</div>
-      </div>
-    </div>
-  );
-}
-
-// ---------------- bottom bar ----------------
-
-function BottomBar({ page, setPage, song }: { page: Page; setPage: (p: Page) => void; song: SongData | null }) {
-  return (
-    <div className="bottombar">
-      <div className="keys">
-        {PAGES.map((p) => (
-          <div key={p} className={p === page ? "key on" : "key"} onClick={() => setPage(p)}>
-            {p}
-          </div>
-        ))}
-      </div>
-      <div className="np">
-        {song?.track_name ? (
-          <>
-            {song.thumbnail ? <img className="np-art" src={song.thumbnail} alt="" /> : null}
-            <div className="np-text">
-              <div className="np-track">{song.track_name}</div>
-              <div className="np-artist">{song.artist ?? ""}</div>
-            </div>
-            <span className="np-state">{song.is_playing ? "▶" : "❚❚"}</span>
-          </>
-        ) : (
-          <span className="dim">NO AUDIO</span>
-        )}
       </div>
     </div>
   );

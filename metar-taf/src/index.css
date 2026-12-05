@@ -20,24 +20,24 @@ body {
 
 .efis {
   width: 100vw; height: 100vh;
-  display: grid; grid-template-rows: 13vh 1fr 12vh;
+  display: grid; grid-template-rows: auto 1fr;
   background: radial-gradient(ellipse at 50% 40%, #0a1220 0%, #000 75%);
 }
-.msg { grid-row: 1 / span 3; display: flex; align-items: center; justify-content: center; font-size: 3.2vw; padding: 4vw; text-align: center; }
+.msg { grid-row: 1 / span 2; display: flex; align-items: center; justify-content: center; font-size: 3.2vw; padding: 4vw; text-align: center; }
 .blink { animation: blink 1s steps(1) infinite; color: #22d3ee; }
 @keyframes blink { 50% { opacity: 0; } }
 
 /* ---- top bar ---- */
 .topbar {
-  display: grid; grid-template-columns: 1fr auto auto; align-items: center;
-  grid-gap: 2vw; gap: 2vw; padding: 0 2vw;
+  display: grid; grid-template-columns: 1fr auto auto auto; align-items: center;
+  grid-gap: 1.6vw; gap: 1.6vw; padding: 1.2vh 1.6vw;
   border-bottom: 2px solid #1e3a5f;
 }
 .ident { min-width: 0; }
 .icao { font-size: 5.6vw; font-weight: 700; color: #22d3ee; line-height: 1; }
 .pager { font-size: 1.8vw; color: #64748b; margin-left: 1.2vw; }
 .apt { font-size: 1.6vw; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.5vh; }
-.obs { text-align: right; font-size: 2vw; line-height: 1.35; }
+.obs { text-align: right; font-size: 1.8vw; line-height: 1.35; white-space: nowrap; }
 .cat {
   font-size: 3.6vw; font-weight: 700; padding: 0.8vh 1.6vw;
   border: 0.35vw solid; border-radius: 0.6vw; min-width: 13vw; text-align: center;
@@ -123,21 +123,32 @@ body {
 .pre { white-space: pre-wrap; }
 .rmk { display: grid; grid-template-columns: 22vw 1fr; grid-gap: 1.2vw; gap: 1.2vw; font-size: 1.8vw; padding: 0.3vh 0; }
 
-/* ---- bottom bar ---- */
-.bottombar {
-  display: grid; grid-template-columns: auto 1fr; align-items: center; grid-gap: 1.6vw; gap: 1.6vw;
-  border-top: 2px solid #1e3a5f; padding: 0 1.6vw;
-}
+/* ---- page tabs (in the top bar) ---- */
 .keys { display: flex; }
 .key {
-  font-size: 2vw; color: #94a3b8; padding: 1.4vh 2vw; margin-right: 0.8vw;
+  font-size: 2vw; color: #94a3b8; padding: 1.6vh 1.8vw; margin-left: 0.6vw;
   border: 1px solid #334155; border-radius: 0.5vw; background: #0b1324;
 }
 .key.on { color: #000; background: #22d3ee; border-color: #22d3ee; font-weight: 700; }
-.np { display: flex; align-items: center; min-width: 0; justify-content: flex-end; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-.np-art { width: 8vh; height: 8vh; border-radius: 0.5vw; object-fit: cover; flex: 0 0 auto; }
-.np-text { min-width: 0; margin-left: 1.2vw; text-align: right; }
-.np-track { font-size: 1.95vw; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-artist { font-size: 1.6vw; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-state { font-size: 2vw; color: #4ade80; margin-left: 1.2vw; }
-.np .dim { font-size: 1.8vw; }
+
+/* ---- shorter screen (DeskThing's audio bar open) ----
+   Fonts are sized by width, so when the height shrinks the METAR lines would
+   overflow and overlap. Tighten spacing and drop the least important lines. */
+@media (max-height: 430px) {
+  .topbar { padding: 0.8vh 1.6vw; }
+  .icao { font-size: 4.6vw; }
+  .apt { display: none; }
+  .cat { font-size: 3vw; padding: 0.4vh 1.2vw; }
+  .key { padding: 1.2vh 1.6vw; }
+  .lines { font-size: 2.05vw; }
+  .line { padding: 0.15vh 0; }
+  .line .lbl { font-size: 1.7vw; }
+  .hint { display: none; }
+  .line.minor { display: none; }
+  .prow { padding: 0.5vh 0.6vw; font-size: 1.7vw; }
+}
+@media (max-height: 360px) {
+  .lines { font-size: 1.85vw; }
+  .line .lbl { font-size: 1.55vw; }
+  .tape-title, .tape-foot { display: none; }
+}

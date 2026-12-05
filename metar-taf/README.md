@@ -17,7 +17,7 @@ Tap the station identifier to cycle stations; tap the observation time to refres
   forecast group decoded.
 - **RAW**: raw METAR with US remarks decoded, and the raw TAF.
 
-A now-playing strip from DeskThing's music feed sits along the bottom.
+Page tabs (METAR / TAF / RAW) sit in the top bar, clear of DeskThing's audio controls at the bottom. The layout tightens automatically when that audio bar is open.
 
 ## Settings (DeskThing → Apps → METAR / TAF)
 
